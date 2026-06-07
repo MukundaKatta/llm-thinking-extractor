@@ -99,7 +99,10 @@ class LLMThinkingExtractor:
         """Return all thinking blocks found in *text*, in document order.
 
         Blocks from all configured tags are returned together, sorted by
-        their start offset.
+        their start offset.  When tag variants are nested (for example a
+        ``<thought>`` block inside a ``<thinking>`` block) only the
+        outermost block is reported, so nested content is never
+        double-counted.
 
         Args:
             text: LLM output string.
@@ -112,13 +115,25 @@ class LLMThinkingExtractor:
             for m in pattern.finditer(text):
                 raw = m.group(1)
                 found.append((m.start(), m.end(), tag, raw))
-        found.sort(key=lambda x: x[0])
-        blocks = []
-        for i, (start, end, tag, raw) in enumerate(found):
+        # Order by start offset, then by widest span first so a containing
+        # block is seen before any block nested inside it.
+        found.sort(key=lambda x: (x[0], -x[1]))
+
+        blocks: list[ThinkingBlock] = []
+        max_end = -1  # end offset of the last accepted (outermost) block
+        index = 0
+        for start, end, tag, raw in found:
+            # Skip blocks fully contained within an already-accepted block.
+            if start < max_end:
+                continue
             content = raw.strip() if self._strip else raw
             blocks.append(
-                ThinkingBlock(tag=tag, content=content, index=i, start=start, end=end)
+                ThinkingBlock(
+                    tag=tag, content=content, index=index, start=start, end=end
+                )
             )
+            index += 1
+            max_end = end
         return blocks
 
     def extract_first(self, text: str) -> ThinkingBlock | None:
