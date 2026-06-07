@@ -24,10 +24,15 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.4"]
+# Tests use the standard-library ``unittest`` module, so no test runner is
+# required.  The dev extra only pulls in the linter/formatter.
+dev = ["ruff>=0.4"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/llm_thinking_extractor"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/llm_thinking_extractor/py.typed" = "llm_thinking_extractor/py.typed"
 
 [tool.ruff]
 line-length = 88
